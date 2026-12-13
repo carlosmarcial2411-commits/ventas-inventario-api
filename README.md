@@ -6,6 +6,8 @@ La idea surge de mi trabajo en un comercio de insumos profesionales, donde el co
 
 ![CI](https://github.com/carlosmarcial2411-commits/ventas-inventario-api/actions/workflows/ci.yml/badge.svg)
 
+**Demo en vivo:** [ventas-inventario-api.onrender.com/docs](https://ventas-inventario-api.onrender.com/docs) (documentación interactiva para probar cada endpoint). Está en el plan gratuito de Render, así que la primera carga puede tardar alrededor de un minuto si estuvo inactiva.
+
 ## Funcionalidades
 
 - **Productos y categorías:** alta, edición, búsqueda por nombre o SKU, paginación y baja lógica (el historial de ventas se conserva).
