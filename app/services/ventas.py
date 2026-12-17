@@ -78,13 +78,24 @@ def registrar_venta(db: Session, datos: schemas.VentaCrear) -> models.Venta:
     return venta
 
 
-def anular_venta(db: Session, venta: models.Venta) -> None:
-    """Anula una venta y devuelve las unidades al stock."""
+def anular_venta(db: Session, venta_id: int) -> None:
+    """Anula una venta y devuelve las unidades al stock.
+
+    La venta no se borra: queda marcada con la fecha de anulación. Se bloquea su fila
+    para que dos anulaciones simultáneas no repongan el stock dos veces.
+    """
     try:
-        for item in venta.items:
+        venta = db.get(models.Venta, venta_id, with_for_update=True)
+        if venta is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Venta no encontrada")
+        if venta.anulada_en is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "La venta ya está anulada")
+
+        # Mismo orden de bloqueo que al vender, para evitar bloqueos cruzados (deadlocks).
+        for item in sorted(venta.items, key=lambda i: i.producto_id):
             producto = db.get(models.Producto, item.producto_id, with_for_update=True)
             producto.stock += item.cantidad
-        db.delete(venta)
+        venta.anulada_en = models.ahora_utc()
         db.commit()
     except Exception:
         db.rollback()

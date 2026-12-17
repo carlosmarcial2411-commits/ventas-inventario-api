@@ -1,7 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ORMModel(BaseModel):
@@ -37,6 +38,15 @@ class ProductoActualizar(BaseModel):
     precio: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     categoria_id: int | None = None
     activo: bool | None = None
+
+    @field_validator("nombre", "precio", "activo")
+    @classmethod
+    def rechazar_null(cls, valor):
+        """Estos campos se pueden omitir, pero no vaciar. Pydantic no valida los valores
+        por defecto, así que acá solo llega un None si el cliente mandó null."""
+        if valor is None:
+            raise ValueError("No puede ser null. Para no modificarlo, no lo incluyas")
+        return valor
 
 
 class AjusteStock(BaseModel):
@@ -96,6 +106,8 @@ class VentaSalida(ORMModel):
     cliente_id: int | None
     fecha: datetime
     total: Decimal
+    estado: Literal["vigente", "anulada"]
+    anulada_en: datetime | None
     items: list[ItemVentaSalida]
 
 

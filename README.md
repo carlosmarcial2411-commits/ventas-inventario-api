@@ -14,8 +14,8 @@ La idea surge de mi trabajo en un comercio de insumos profesionales, donde el co
 - **Control de stock:** ingresos y egresos manuales que nunca dejan el stock en negativo, y alerta de productos con stock bajo.
 - **Clientes:** registro de clientes e historial de compras de cada uno.
 - **Ventas transaccionales:** cada venta valida el stock, lo descuenta y calcula los totales en una sola transacción. Si un producto no alcanza, no se guarda nada. Las filas se bloquean con `SELECT ... FOR UPDATE` para que dos ventas simultáneas no vendan el mismo stock.
-- **Anulación de ventas:** al anular una venta, el stock se repone.
-- **Reportes:** resumen de facturación y ticket promedio, ranking de productos más vendidos y ventas por día, con filtro por fechas.
+- **Anulación de ventas:** al anular una venta, el stock se repone y la venta queda registrada como anulada, con su fecha. No cuenta en los reportes y no se puede anular dos veces.
+- **Reportes:** resumen de facturación y ticket promedio, ranking de productos más vendidos y ventas por día, con filtro por fechas. Los días se cuentan en la hora local del comercio (`ZONA_HORARIA`), aunque la base guarda todo en UTC.
 
 ## Tecnologías
 
@@ -78,10 +78,13 @@ En GitHub Actions se ejecutan las dos variantes, más el linter, en cada push.
 | `POST` | `/clientes` | Crear cliente |
 | `GET` | `/clientes/{id}/ventas` | Historial de compras |
 | `POST` | `/ventas` | Registrar venta |
+| `GET` | `/ventas?fecha_desde=&fecha_hasta=&incluir_anuladas=` | Listar ventas |
 | `DELETE` | `/ventas/{id}` | Anular venta y reponer stock |
 | `GET` | `/reportes/resumen` | Facturación y ticket promedio |
 | `GET` | `/reportes/productos-mas-vendidos` | Ranking de productos |
 | `GET` | `/reportes/ventas-por-dia` | Ventas agrupadas por día |
+
+En los filtros de fecha, un día sin hora (`2026-12-15`) se toma completo. También se puede mandar un momento exacto (`2026-12-15T18:00:00`).
 
 Ejemplo de venta:
 
@@ -102,6 +105,7 @@ POST /ventas
 app/
 ├── core/config.py       # Configuración por variables de entorno
 ├── db.py                # Conexión y sesión de base de datos
+├── fechas.py            # Filtros por fecha en la hora local del comercio
 ├── models.py            # Modelos SQLAlchemy
 ├── schemas.py           # Validación de entrada y salida (Pydantic)
 ├── services/ventas.py   # Lógica de negocio de ventas (transacciones y stock)
