@@ -38,7 +38,9 @@ def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{cliente_id}/ventas", response_model=list[schemas.VentaSalida])
-def historial_de_compras(cliente_id: int, db: Session = Depends(get_db)):
+def historial_de_compras(
+    cliente_id: int, incluir_anuladas: bool = False, db: Session = Depends(get_db)
+):
     if db.get(models.Cliente, cliente_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cliente no encontrado")
     consulta = (
@@ -46,4 +48,6 @@ def historial_de_compras(cliente_id: int, db: Session = Depends(get_db)):
         .where(models.Venta.cliente_id == cliente_id)
         .order_by(models.Venta.fecha.desc())
     )
+    if not incluir_anuladas:
+        consulta = consulta.where(models.Venta.anulada_en.is_(None))
     return db.scalars(consulta).all()

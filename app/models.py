@@ -59,11 +59,16 @@ class Venta(Base):
     cliente_id: Mapped[int | None] = mapped_column(ForeignKey("clientes.id"))
     fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=ahora_utc, index=True)
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"))
+    anulada_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     cliente: Mapped[Cliente | None] = relationship(back_populates="ventas")
     items: Mapped[list["ItemVenta"]] = relationship(
         back_populates="venta", cascade="all, delete-orphan"
     )
+
+    @property
+    def estado(self) -> str:
+        return "vigente" if self.anulada_en is None else "anulada"
 
 
 class ItemVenta(Base):

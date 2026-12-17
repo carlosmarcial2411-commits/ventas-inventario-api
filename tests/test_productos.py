@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_crear_y_obtener_producto(client, producto):
     creado = producto()
     r = client.get(f"/productos/{creado['id']}")
@@ -53,3 +56,25 @@ def test_categoria_inexistente(client):
         "/productos", json={"sku": "C-1", "nombre": "Con cat", "precio": "1", "categoria_id": 99}
     )
     assert r.status_code == 404
+
+
+@pytest.mark.parametrize("campo", ["nombre", "precio", "activo"])
+def test_patch_con_null_en_campo_obligatorio_es_invalido(client, producto, campo):
+    p = producto()
+    r = client.patch(f"/productos/{p['id']}", json={campo: None})
+    assert r.status_code == 422
+    assert client.get(f"/productos/{p['id']}").json() == p
+
+
+def test_patch_permite_borrar_campos_opcionales(client, producto):
+    p = producto()
+    client.patch(f"/productos/{p['id']}", json={"descripcion": "Uso diario"})
+    r = client.patch(f"/productos/{p['id']}", json={"descripcion": None, "categoria_id": None})
+    assert r.status_code == 200
+    assert r.json()["descripcion"] is None
+
+
+def test_patch_solo_cambia_los_campos_enviados(client, producto):
+    p = producto()
+    r = client.patch(f"/productos/{p['id']}", json={"precio": "1800.00"})
+    assert r.json() == {**p, "precio": "1800.00"}

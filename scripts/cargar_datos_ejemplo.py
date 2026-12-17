@@ -12,7 +12,7 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from app import models, schemas
-from app.db import Base, SessionLocal, engine
+from app.db import SessionLocal, preparar_base
 from app.services.ventas import registrar_venta
 
 CATALOGO = {
@@ -40,7 +40,7 @@ CLIENTES = [
 
 
 def main() -> None:
-    Base.metadata.create_all(bind=engine)
+    preparar_base()
     db = SessionLocal()
     try:
         if db.scalar(select(models.Producto).limit(1)):

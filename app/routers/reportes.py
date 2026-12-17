@@ -1,4 +1,3 @@
-from datetime import datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
@@ -7,28 +6,28 @@ from sqlalchemy.orm import Session
 
 from app import models, schemas
 from app.db import get_db
+from app.fechas import DiaOInstante, dia_local, filtrar_por_fecha
 
 router = APIRouter(prefix="/reportes", tags=["Reportes"])
 
 DOS_DECIMALES = Decimal("0.01")
 
 
-def _filtrar_por_fecha(consulta: Select, desde: datetime | None, hasta: datetime | None) -> Select:
-    if desde:
-        consulta = consulta.where(models.Venta.fecha >= desde)
-    if hasta:
-        consulta = consulta.where(models.Venta.fecha <= hasta)
-    return consulta
+def _ventas_del_periodo(
+    consulta: Select, desde: DiaOInstante | None, hasta: DiaOInstante | None
+) -> Select:
+    """Filtra por fecha y deja afuera las ventas anuladas, que no son facturación."""
+    return filtrar_por_fecha(consulta, desde, hasta).where(models.Venta.anulada_en.is_(None))
 
 
 @router.get("/resumen", response_model=schemas.ResumenVentas)
 def resumen_de_ventas(
-    desde: datetime | None = None,
-    hasta: datetime | None = None,
+    desde: DiaOInstante | None = None,
+    hasta: DiaOInstante | None = None,
     db: Session = Depends(get_db),
 ):
     """Cantidad de ventas, total facturado y ticket promedio en un período."""
-    consulta = _filtrar_por_fecha(
+    consulta = _ventas_del_periodo(
         select(func.count(models.Venta.id), func.coalesce(func.sum(models.Venta.total), 0)),
         desde,
         hasta,
@@ -43,8 +42,8 @@ def resumen_de_ventas(
 
 @router.get("/productos-mas-vendidos", response_model=list[schemas.ProductoMasVendido])
 def productos_mas_vendidos(
-    desde: datetime | None = None,
-    hasta: datetime | None = None,
+    desde: DiaOInstante | None = None,
+    hasta: DiaOInstante | None = None,
     limite: int = Query(10, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
@@ -62,7 +61,7 @@ def productos_mas_vendidos(
         .order_by(unidades.desc())
         .limit(limite)
     )
-    consulta = _filtrar_por_fecha(consulta, desde, hasta)
+    consulta = _ventas_del_periodo(consulta, desde, hasta)
     return [
         schemas.ProductoMasVendido(
             producto_id=fila.id,
@@ -76,12 +75,12 @@ def productos_mas_vendidos(
 
 @router.get("/ventas-por-dia", response_model=list[schemas.VentasPorDia])
 def ventas_por_dia(
-    desde: datetime | None = None,
-    hasta: datetime | None = None,
+    desde: DiaOInstante | None = None,
+    hasta: DiaOInstante | None = None,
     db: Session = Depends(get_db),
 ):
-    dia = func.date(models.Venta.fecha).label("dia")
-    consulta = _filtrar_por_fecha(
+    dia = dia_local(models.Venta.fecha).label("dia")
+    consulta = _ventas_del_periodo(
         select(dia, func.count(models.Venta.id), func.sum(models.Venta.total))
         .group_by(dia)
         .order_by(dia),

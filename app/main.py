@@ -3,14 +3,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.core.config import settings
-from app.db import Base, engine
+from app.db import preparar_base
 from app.routers import categorias, clientes, productos, reportes, ventas
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Crea las tablas al iniciar. En un proyecto más grande esto se haría con migraciones (Alembic).
-    Base.metadata.create_all(bind=engine)
+    # En un proyecto más grande esto se haría con migraciones (Alembic).
+    preparar_base()
     yield
 
 
@@ -20,7 +20,7 @@ app = FastAPI(
         "API REST para gestionar el catálogo, el stock, los clientes y las ventas de un comercio, "
         "con reportes de facturación y productos más vendidos."
     ),
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
